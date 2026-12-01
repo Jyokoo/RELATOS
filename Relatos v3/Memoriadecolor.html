@@ -1,0 +1,2098 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Malla Galáctica - Pulsos en el Tiempo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Thasadith:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+    
+    <!-- MediaPipe Hands para bloquear reconocimiento si aparece una mano -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            user-select: none;
+            background-color: #03020d;
+            overflow: hidden;
+        }
+
+        body.modo-activo {
+            cursor: crosshair !important;
+        }
+
+        .thasadith-regular {
+            font-family: "Thasadith", sans-serif;
+            font-weight: 400;
+            font-style: normal;
+        }
+
+        /* =====================================================================
+           1. ORBES CON GRADIENTE RADIAL
+           ===================================================================== */
+        .orb-base {
+            position: absolute;
+            border-radius: 50%;
+            will-change: transform;
+            transform: translateZ(0);
+            transition: opacity 1.2s ease;
+        }
+
+        .orb-1 {
+            top: -20%; left: -10%; width: 70vw; height: 70vw;
+            background: radial-gradient(circle, rgba(90,24,154,0.65) 0%, rgba(36,0,70,0.25) 45%, transparent 72%);
+            animation: mesh-float-1 22s ease-in-out infinite;
+        }
+        .orb-2 {
+            top: 25%; right: -15%; width: 65vw; height: 65vw;
+            background: radial-gradient(circle, rgba(0,180,216,0.55) 0%, rgba(3,4,94,0.25) 45%, transparent 72%);
+            animation: mesh-float-2 28s ease-in-out infinite;
+        }
+        .orb-3 {
+            bottom: -25%; left: 10%; width: 75vw; height: 75vw;
+            background: radial-gradient(circle, rgba(247,37,133,0.5) 0%, rgba(114,9,183,0.25) 45%, transparent 72%);
+            animation: mesh-float-3 25s ease-in-out infinite;
+        }
+        .orb-4 {
+            top: 5%; left: 20%; width: 55vw; height: 55vw;
+            background: radial-gradient(circle, rgba(0,245,212,0.4) 0%, rgba(77,25,77,0.2) 45%, transparent 72%);
+            animation: mesh-float-4 32s ease-in-out infinite;
+        }
+        .orb-5 {
+            bottom: 15%; right: 15%; width: 60vw; height: 60vw;
+            background: radial-gradient(circle, rgba(106,4,15,0.55) 0%, rgba(15,16,38,0.25) 45%, transparent 72%);
+            animation: mesh-float-5 20s ease-in-out infinite;
+        }
+
+        .screen-2-active .orb-base {
+            animation-play-state: paused !important;
+            opacity: 0.25 !important;
+        }
+        .screen-2-active .bg-screen-2 {
+            opacity: 1 !important;
+        }
+
+        .bg-screen-2 {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at 50% 45%, #06183a 0%, #020818 55%, #010208 100%);
+            opacity: 0;
+            transition: opacity 1.2s ease;
+            pointer-events: none;
+        }
+
+        @keyframes mesh-float-1 {
+            0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+            50% { transform: translate3d(10vw, -12vh, 0) scale(1.15); }
+        }
+        @keyframes mesh-float-2 {
+            0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+            50% { transform: translate3d(-12vw, 10vh, 0) scale(1.1); }
+        }
+        @keyframes mesh-float-3 {
+            0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+            50% { transform: translate3d(8vw, 14vh, 0) scale(0.95); }
+        }
+        @keyframes mesh-float-4 {
+            0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+            50% { transform: translate3d(-14vw, -10vh, 0) scale(1.2); }
+        }
+        @keyframes mesh-float-5 {
+            0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+            50% { transform: translate3d(12vw, -6vh, 0) scale(1.08); }
+        }
+
+        @keyframes pulse-twinkle {
+            0%, 100% { opacity: var(--base-opacity, 0.25); }
+            50% { opacity: calc(var(--base-opacity, 0.25) * 1.35); }
+        }
+
+        @keyframes rotation-slow {
+            from { transform: rotate(var(--initial-rotation, 0deg)) translateZ(0); }
+            to { transform: rotate(calc(var(--initial-rotation, 0deg) + 360deg)) translateZ(0); }
+        }
+
+        @keyframes star-glow-twinkle {
+            0%, 100% { opacity: 0.2; transform: scale(0.8); }
+            50% { opacity: 0.95; transform: scale(1.25); }
+        }
+
+        @keyframes title-glow-twinkle {
+            0%, 100% {
+                opacity: 0.8;
+                text-shadow: 0 0 14px rgba(255, 255, 255, 0.3);
+            }
+            50% {
+                opacity: 1;
+                text-shadow: 0 0 24px rgba(255, 255, 255, 0.7), 0 0 42px rgba(180, 210, 255, 0.4);
+            }
+        }
+
+        .constellation { will-change: transform, opacity; }
+        .rotate-slow-alegr { animation: pulse-twinkle 12s ease-in-out infinite, rotation-slow 200s linear infinite; }
+        .rotate-slow-anxi { animation: pulse-twinkle 14s ease-in-out infinite, rotation-slow 240s linear infinite; }
+        .rotate-slow-rag { animation: pulse-twinkle 10s ease-in-out infinite, rotation-slow 180s linear infinite; }
+
+        .paused-layer * {
+            animation-play-state: paused !important;
+        }
+
+        .star-point {
+            position: absolute;
+            background-color: #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 0 5px rgba(255, 255, 255, 0.8);
+            animation: star-glow-twinkle var(--duration, 4s) ease-in-out infinite;
+            animation-delay: var(--delay, 0s);
+        }
+
+        .title-glow {
+            animation: title-glow-twinkle 7s ease-in-out infinite;
+        }
+
+        /* =====================================================================
+           2. BOTÓN ENGRANAJE Y CONTROLES OCULTOS POR DEFECTO
+           ===================================================================== */
+        #settings-gear-btn {
+            position: fixed;
+            top: 24px;
+            left: 24px;
+            z-index: 120;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(10, 8, 30, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: rgba(255, 255, 255, 0.65);
+            backdrop-filter: blur(8px);
+            cursor: pointer;
+            transition: all 0.35s ease;
+        }
+
+        #settings-gear-btn:hover {
+            background: rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+            border-color: rgba(255, 255, 255, 0.4);
+        }
+
+        #settings-gear-btn.abierto {
+            background: rgba(0, 245, 212, 0.2);
+            border-color: rgba(0, 245, 212, 0.7);
+            color: #00f5d4;
+            box-shadow: 0 0 16px rgba(0, 245, 212, 0.35);
+            transform: rotate(90deg);
+        }
+
+        /* =====================================================================
+           3. ESCENARIO CANVAS DE PULSOS EN EL TIEMPO (ALTO RENDIMIENTO)
+           ===================================================================== */
+        .panel-figuras {
+            position: fixed;
+            bottom: 28px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 18px;
+            z-index: 100;
+            align-items: center;
+            transition: opacity 0.45s ease, transform 0.45s ease;
+        }
+
+        .panel-oculto {
+            opacity: 0 !important;
+            pointer-events: none !important;
+            transform: translate(-50%, 24px) !important;
+        }
+
+        .btn-figura {
+            background: transparent;
+            border: none;
+            padding: 6px;
+            cursor: pointer;
+            opacity: 0.45;
+            transform: scale(0.95);
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .btn-figura:hover {
+            opacity: 0.85;
+            transform: scale(1.04);
+        }
+
+        .btn-figura.activo {
+            opacity: 1;
+            transform: scale(1.12);
+            filter: drop-shadow(0 0 10px rgba(255, 220, 0, 0.7));
+        }
+
+        .btn-figura img {
+            width: 60px;
+            height: auto;
+            display: block;
+            pointer-events: none;
+        }
+
+        #projections-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 25;
+            display: block;
+        }
+
+        /* =====================================================================
+           4. PANEL DE CÁMARA Y CONTROLES DESLIZANTES
+           ===================================================================== */
+        #cam-ui {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            z-index: 100;
+            width: 265px;
+            max-height: calc(100vh - 48px);
+            overflow-y: auto;
+            font-family: system-ui, -apple-system, sans-serif;
+            color: #fff;
+            transition: opacity 0.45s ease, transform 0.45s ease;
+        }
+        #cam-ui.cam-oculto {
+            opacity: 0 !important;
+            pointer-events: none !important;
+            transform: translateY(-16px) !important;
+        }
+        #cam-ui .glass {
+            background: rgba(10, 8, 30, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 14px;
+            padding: 10px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+        }
+        #cam-ui button {
+            width: 100%;
+            border-radius: 9px;
+            padding: 7px 10px;
+            font-size: 12px;
+            background: rgba(255, 255, 255, 0.14);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        #cam-ui button:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.24);
+        }
+        #cam-ui button:disabled {
+            opacity: 0.6;
+            cursor: default;
+        }
+        #cam-wrap {
+            position: relative;
+            margin-top: 8px;
+            border-radius: 9px;
+            overflow: hidden;
+            background: #000;
+        }
+        #cam-wrap video, #cam-wrap canvas {
+            display: block;
+            width: 100%;
+            transform-origin: center center;
+        }
+        #cam-overlay {
+            position: absolute;
+            inset: 0;
+        }
+
+        /* Barras de control (Luminosidad, Zoom, Pulsos y Tamaño de onda) */
+        .slider-control {
+            margin-top: 7px;
+            padding: 6px 8px;
+            border-radius: 9px;
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11px;
+            margin-bottom: 4px;
+            color: rgba(255, 255, 255, 0.92);
+        }
+        .slider-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .slider-val {
+            font-family: monospace;
+            color: #00f5d4;
+            font-size: 11px;
+        }
+        .slider-reset {
+            width: auto !important;
+            padding: 1px 6px !important;
+            font-size: 10px !important;
+            border-radius: 5px !important;
+            background: rgba(255, 255, 255, 0.12) !important;
+        }
+        .custom-range {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 5px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #1b263b 0%, #415a77 50%, #00f5d4 100%);
+            outline: none;
+            cursor: pointer;
+        }
+        #cam-brightness {
+            background: linear-gradient(90deg, #1b263b 0%, #778da9 50%, #ffffff 100%);
+        }
+        .custom-range::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #00f5d4;
+            border: 2px solid #03020d;
+            box-shadow: 0 0 6px rgba(0, 245, 212, 0.85);
+            cursor: pointer;
+        }
+        .custom-range::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #00f5d4;
+            border: 2px solid #03020d;
+            box-shadow: 0 0 6px rgba(0, 245, 212, 0.85);
+            cursor: pointer;
+        }
+
+        .chip {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            opacity: 0.45;
+            transition: opacity 0.12s, background 0.12s;
+            padding: 3px 5px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .chip:hover {
+            opacity: 0.9;
+            background: rgba(255, 255, 255, 0.1);
+        }
+        .chip i {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .chip-on {
+            opacity: 1;
+            background: rgba(255, 255, 255, 0.24);
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body id="main-body" class="min-h-screen w-screen overflow-hidden m-0 p-0 relative cursor-default">
+
+    <!-- Fondo Galáctico Optimizado -->
+    <div id="mesh-container" class="fixed inset-0 w-full h-full pointer-events-none overflow-hidden">
+        <div class="orb-base orb-1"></div>
+        <div class="orb-base orb-2"></div>
+        <div class="orb-base orb-3"></div>
+        <div class="orb-base orb-4"></div>
+        <div class="orb-base orb-5"></div>
+        <div class="bg-screen-2"></div>
+
+        <!-- CAPA DE ESTRELLAS -->
+        <div id="stars-layer" class="absolute inset-0 z-0 pointer-events-none transition-opacity duration-700">
+            <span class="star-point w-0.5 h-0.5 top-[15%] left-[22%]" style="--duration: 3.5s; --delay: 0.2s;"></span>
+            <span class="star-point w-1 h-1 top-[28%] left-[12%]" style="--duration: 5.1s; --delay: 1.5s;"></span>
+            <span class="star-point w-0.5 h-0.5 top-[8%] left-[35%]" style="--duration: 4.0s; --delay: 2.8s;"></span>
+            <span class="star-point w-1 h-1 top-[38%] left-[5%]" style="--duration: 3.2s; --delay: 0.7s;"></span>
+            <span class="star-point w-0.5 h-0.5 top-[10%] left-[65%]" style="--duration: 4.2s; --delay: 0.8s;"></span>
+            <span class="star-point w-1 h-1 top-[22%] left-[82%]" style="--duration: 5.8s; --delay: 2.1s;"></span>
+            <span class="star-point w-0.5 h-0.5 top-[12%] left-[85%]" style="--duration: 3.9s; --delay: 2.2s;"></span>
+            <span class="star-point w-1.5 h-1.5 top-[5%] left-[50%]" style="--duration: 6.5s; --delay: 1.2s;"></span>
+            <span class="star-point w-0.5 h-0.5 top-[30%] left-[92%]" style="--duration: 4.6s; --delay: 3.1s;"></span>
+            <span class="star-point w-1.5 h-1.5 top-[22%] left-[45%]" style="--duration: 4.0s; --delay: 2.5s;"></span>
+            <span class="star-point w-0.5 h-0.5 top-[35%] left-[32%]" style="--duration: 3.2s; --delay: 1.8s;"></span>
+            <span class="star-point w-1 h-1 top-[48%] left-[48%]" style="--duration: 5.2s; --delay: 0.4s;"></span>
+            <span class="star-point w-0.5 h-0.5 top-[52%] left-[62%]" style="--duration: 3.7s; --delay: 1.9s;"></span>
+            <span class="star-point w-1 h-1 top-[40%] left-[25%]" style="--duration: 4.8s; --delay: 2.9s;"></span>
+            <span class="star-point w-0.5 h-0.5 top-[75%] left-[18%]" style="--duration: 3.8s; --delay: 3.0s;"></span>
+            <span class="star-point w-1 h-1 top-[55%] left-[15%]" style="--duration: 6.2s; --delay: 3.4s;"></span>
+            <span class="star-point w-0.5 h-0.5 top-[88%] left-[8%]" style="--duration: 4.3s; --delay: 0.5s;"></span>
+            <span class="star-point w-1 h-1 top-[68%] left-[30%]" style="--duration: 5.0s; --delay: 1.6s;"></span>
+            <span class="star-point w-1 h-1 top-[85%] left-[45%]" style="--duration: 4.7s; --delay: 1.1s;"></span>
+            <span class="star-point w-0.5 h-0.5 top-[60%] left-[70%]" style="--duration: 5.5s; --delay: 0.4s;"></span>
+            <span class="star-point w-0.5 h-0.5 top-[80%] left-[88%]" style="--duration: 4.5s; --delay: 0.9s;"></span>
+            <span class="star-point w-1 h-1 top-[72%] left-[78%]" style="--duration: 3.6s; --delay: 2.7s;"></span>
+            <span class="star-point w-0.5 h-0.5 top-[92%] left-[60%]" style="--duration: 4.1s; --delay: 1.4s;"></span>
+            <span class="star-point w-1 h-1 top-[65%] left-[94%]" style="--duration: 5.7s; --delay: 0.1s;"></span>
+        </div>
+
+        <!-- CAPA DE CONSTELACIONES SVG -->
+        <div id="constellations-layer" class="absolute inset-0 z-10 pointer-events-none overflow-hidden transition-opacity duration-700">
+            <img src="img/constelaciones/alegr.svg" alt="Constelación Alegr" class="absolute -top-[15%] -left-[12%] w-[50vw] max-w-[620px] opacity-25 constellation rotate-slow-alegr mix-blend-screen" style="--base-opacity: 0.25; --initial-rotation: 0deg;" />
+            <img src="img/constelaciones/anxi.svg" alt="Constelación Anxi" class="absolute -top-[16%] -right-[15%] w-[58vw] max-w-[750px] opacity-20 constellation rotate-slow-anxi mix-blend-screen" style="--base-opacity: 0.20; --initial-rotation: -12deg;" />
+            <img src="img/constelaciones/rag.svg" alt="Constelación Rag" class="absolute -bottom-[22%] left-[20%] md:left-[28%] w-[54vw] max-w-[700px] opacity-30 constellation rotate-slow-rag mix-blend-screen" style="--base-opacity: 0.30; --initial-rotation: 6deg;" />
+        </div>
+
+        <!-- CAPA DE TEXTO CENTRAL (PANTALLA 1) -->
+        <div id="title-layer" class="absolute inset-0 z-20 flex flex-col items-center justify-center pointer-events-none px-6 text-center transition-opacity duration-700">
+            <h1 class="thasadith-regular title-glow text-white text-4xl sm:text-5xl md:text-6xl lg:text-7xl tracking-wider leading-tight max-w-4xl">
+                Coloca tus figuras aquí
+            </h1>
+            <p id="start-cam-hint" class="thasadith-regular text-white/60 text-sm sm:text-base mt-6 tracking-widest uppercase">
+                Iniciando detección por cámara...
+            </p>
+            <button id="start-cam-initial" class="hidden mt-4 px-5 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-sm border border-white/30 backdrop-blur-md transition opacity-0 pointer-events-none">
+                Activar cámara para detectar figuras
+            </button>
+        </div>
+    </div>
+
+    <!-- ESCENARIO CANVAS DE PULSOS EN EL TIEMPO (ALTO RENDIMIENTO) -->
+    <canvas id="projections-canvas"></canvas>
+
+    <!-- BOTÓN DE ENGRANAJE (ESQUINA SUPERIOR IZQUIERDA) -->
+    <button id="settings-gear-btn" type="button" aria-label="Mostrar u ocultar configuración y controles manuales" title="Configuración y controles manuales">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+    </button>
+
+    <!-- BOTÓN VOLVER AL INICIO (Desplazado a la derecha del engranaje) -->
+    <button id="home-btn" class="thasadith-regular fixed top-6 left-[80px] z-50 px-5 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white/90 hover:text-white border border-white/25 opacity-0 pointer-events-none transition-all duration-300 tracking-wider">
+        ← Volver al inicio
+    </button>
+
+    <!-- PANEL DE CÁMARA Y DETECCIÓN GEOMÉTRICA -->
+    <div id="cam-ui" class="cam-oculto">
+        <div class="glass">
+            <button id="cam-start">Activar cámara</button>
+            <button id="cam-flip" class="hidden" style="margin-top:6px">Cambiar cámara</button>
+            <div id="cam-preview" class="hidden transition-opacity">
+                <div id="cam-wrap">
+                    <video id="cam-video" playsinline muted></video>
+                    <canvas id="cam-overlay"></canvas>
+                </div>
+            </div>
+
+            <!-- BARRA DE CONTROL DE LUMINOSIDAD DE LA CÁMARA -->
+            <div class="slider-control">
+                <div class="slider-header">
+                    <span>☀ Luminosidad</span>
+                    <div class="slider-actions">
+                        <span id="cam-brightness-val" class="slider-val">100%</span>
+                        <button type="button" id="cam-brightness-reset" class="slider-reset" title="Restablecer luminosidad al 100%">Reset</button>
+                    </div>
+                </div>
+                <input type="range" id="cam-brightness" class="custom-range" min="25" max="250" value="100" step="5" aria-label="Controlar luminosidad de la cámara">
+            </div>
+
+            <!-- BARRA DE CONTROL DE ZOOM DE LA CÁMARA -->
+            <div class="slider-control">
+                <div class="slider-header">
+                    <span>🔍 Zoom cámara</span>
+                    <div class="slider-actions">
+                        <span id="cam-zoom-val" class="slider-val">1.0x</span>
+                        <button type="button" id="cam-zoom-reset" class="slider-reset" title="Restablecer zoom a 1.0x">Reset</button>
+                    </div>
+                </div>
+                <input type="range" id="cam-zoom" class="custom-range" min="1" max="3" value="1" step="0.1" aria-label="Controlar zoom de la cámara">
+            </div>
+
+            <!-- BARRA DE CONTROL DE PULSOS DE CADA FIGURA -->
+            <div class="slider-control">
+                <div class="slider-header">
+                    <span>◎ Pulsos figura</span>
+                    <div class="slider-actions">
+                        <span id="pulse-rate-val" class="slider-val">100%</span>
+                        <button type="button" id="pulse-rate-reset" class="slider-reset" title="Restablecer pulsos al 100%">Reset</button>
+                    </div>
+                </div>
+                <input type="range" id="pulse-rate" class="custom-range" min="20" max="200" value="100" step="10" aria-label="Controlar frecuencia de pulsos de cada figura">
+            </div>
+
+            <!-- BARRA DE CONTROL DE TAMAÑO DE ONDA -->
+            <div class="slider-control">
+                <div class="slider-header">
+                    <span>〰 Tamaño de onda</span>
+                    <div class="slider-actions">
+                        <span id="wave-size-val" class="slider-val">100%</span>
+                        <button type="button" id="wave-size-reset" class="slider-reset" title="Restablecer tamaño de onda al 100%">Reset</button>
+                    </div>
+                </div>
+                <input type="range" id="wave-size" class="custom-range" min="30" max="250" value="100" step="10" aria-label="Controlar tamaño máximo de expansión de la onda">
+            </div>
+
+            <p id="cam-status" style="font-size:11px;margin:8px 0 2px;opacity:.92">Activa la cámara para detectar figuras</p>
+            <p id="cam-verts" style="font-size:10px;margin:0 0 6px;color:#00f5d4;font-family:monospace">Vértices reg.: -- · Figuras: 0 / 6</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px">
+                <div class="chip" data-emo="alegria" title="Clic para calibrar vértices de Alegría"><i style="background:rgb(255,205,25)"></i>Alegría</div>
+                <div class="chip" data-emo="ansiedad" title="Clic para calibrar vértices de Ansiedad"><i style="background:rgb(255,105,30)"></i>Ansiedad</div>
+                <div class="chip" data-emo="asco" title="Clic para calibrar vértices de Asco"><i style="background:rgb(140,210,35)"></i>Asco</div>
+                <div class="chip" data-emo="ira" title="Clic para calibrar vértices de Ira"><i style="background:rgb(255,10,20)"></i>Ira</div>
+                <div class="chip" data-emo="miedo" title="Clic para calibrar vértices de Miedo"><i style="background:rgb(140,80,235)"></i>Miedo</div>
+                <div class="chip" data-emo="tristeza" title="Clic para calibrar vértices de Tristeza"><i style="background:rgb(25,115,255)"></i>Tristeza</div>
+            </div>
+            <button id="cam-toggle" style="margin-top:8px;font-size:11px">Mostrar / ocultar vista</button>
+        </div>
+    </div>
+
+    <!-- PANEL INFERIOR DE FIGURAS -->
+    <nav class="panel-figuras panel-oculto" id="panelFiguras"></nav>
+
+    <script>
+        // =========================================================================
+        // 1. NAVEGACIÓN ENTRE PANTALLAS Y CONTROL DEL BOTÓN ENGRANAJE
+        // =========================================================================
+        let isSecondScreen = false;
+        let isSettingsOpen = false;
+        let autoSwitchCooldownUntil = 0;
+
+        const body = document.getElementById('main-body');
+        const meshContainer = document.getElementById('mesh-container');
+        const starsLayer = document.getElementById('stars-layer');
+        const constellationsLayer = document.getElementById('constellations-layer');
+        const titleLayer = document.getElementById('title-layer');
+        const settingsGearBtn = document.getElementById('settings-gear-btn');
+        const homeBtn = document.getElementById('home-btn');
+        const panelFiguras = document.getElementById('panelFiguras');
+        const camUi = document.getElementById('cam-ui');
+        const btnStartInitialRef = document.getElementById('start-cam-initial');
+        const projCanvas = document.getElementById('projections-canvas');
+        const pctx = projCanvas.getContext('2d', { alpha: true });
+
+        let stageW = window.innerWidth;
+        let stageH = window.innerHeight;
+        function resizeProjCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+            stageW = window.innerWidth;
+            stageH = window.innerHeight;
+            projCanvas.width = Math.round(stageW * dpr);
+            projCanvas.height = Math.round(stageH * dpr);
+            pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        resizeProjCanvas();
+        window.addEventListener('resize', resizeProjCanvas, { passive: true });
+
+        function actualizarVisibilidadControles() {
+            settingsGearBtn.classList.toggle('abierto', isSettingsOpen);
+
+            if (!isSecondScreen) {
+                body.classList.toggle('cursor-pointer', isSettingsOpen);
+                body.classList.toggle('cursor-default', !isSettingsOpen);
+            }
+
+            if (btnStartInitialRef) {
+                if (isSettingsOpen && !isSecondScreen) {
+                    btnStartInitialRef.classList.remove('opacity-0', 'pointer-events-none');
+                    btnStartInitialRef.classList.add('opacity-100', 'pointer-events-auto');
+                } else {
+                    btnStartInitialRef.classList.add('opacity-0', 'pointer-events-none');
+                    btnStartInitialRef.classList.remove('opacity-100', 'pointer-events-auto');
+                }
+            }
+
+            if (isSettingsOpen && isSecondScreen) {
+                homeBtn.classList.remove('opacity-0', 'pointer-events-none');
+                homeBtn.classList.add('opacity-100', 'pointer-events-auto');
+            } else {
+                homeBtn.classList.add('opacity-0', 'pointer-events-none');
+                homeBtn.classList.remove('opacity-100', 'pointer-events-auto');
+            }
+
+            if (isSettingsOpen) {
+                camUi.classList.remove('cam-oculto');
+                panelFiguras.classList.remove('panel-oculto');
+            } else {
+                camUi.classList.add('cam-oculto');
+                panelFiguras.classList.add('panel-oculto');
+
+                if (seleccionManualKey !== null || isMouseDown) {
+                    seleccionManualKey = null;
+                    isMouseDown = false;
+                    seleccionarEmocion(null);
+                    removeProjection('manual');
+                }
+            }
+        }
+
+        settingsGearBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            isSettingsOpen = !isSettingsOpen;
+            actualizarVisibilidadControles();
+        });
+
+        function entrarSegundaPantalla() {
+            if (isSecondScreen) return;
+            isSecondScreen = true;
+
+            body.classList.remove('cursor-pointer');
+            body.classList.add('cursor-default');
+            meshContainer.classList.add('screen-2-active');
+
+            starsLayer.classList.add('opacity-0', 'paused-layer');
+            constellationsLayer.classList.add('opacity-0', 'paused-layer');
+            titleLayer.classList.add('opacity-0', 'paused-layer');
+
+            actualizarVisibilidadControles();
+        }
+
+        function volverPantallaInicio() {
+            if (!isSecondScreen) return;
+            isSecondScreen = false;
+            autoSwitchCooldownUntil = performance.now() + 1500;
+
+            seleccionManualKey = null;
+            isMouseDown = false;
+            seleccionarEmocion(null);
+            limpiarTodasLasProyecciones();
+
+            meshContainer.classList.remove('screen-2-active');
+
+            starsLayer.classList.remove('opacity-0', 'paused-layer');
+            constellationsLayer.classList.remove('opacity-0', 'paused-layer');
+            titleLayer.classList.remove('opacity-0', 'paused-layer');
+
+            actualizarVisibilidadControles();
+        }
+
+        body.addEventListener('click', (e) => {
+            if (!isSettingsOpen || isSecondScreen || e.target.closest('#start-cam-initial') || e.target.closest('#settings-gear-btn') || e.target.closest('#cam-ui') || e.target.closest('.panel-figuras')) return;
+            entrarSegundaPantalla();
+        });
+
+        homeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            volverPantallaInicio();
+        });
+
+        // =========================================================================
+        // 2. CONFIGURACIÓN DE EMOCIONES Y RUTAS PATH2D PRECOMPILADAS
+        // =========================================================================
+        const TRISTEZA_D = "M183.78,276.68c-9.72,0-19.76-5.61-30-16.76-14.53-15.84-33.59-26.02-53.68-28.68-18.65-2.47-45.21-8.38-65.79-22.53C10.98,192.66,0,169.6,1.67,140.17c1.38-24.37,10.86-40.48,28.96-49.26,15.5-7.51,34.56-8.37,51.38-9.13,8.63-.39,16.77-.76,23.16-2.03,9.02-1.79,18.74-6.19,28.89-13.06,10.66-7.22,18.38-17.39,26.56-28.15,3.45-4.54,7.02-9.24,10.8-13.64,13.09-15.26,27.36-23.13,42.4-23.4.27,0,.53,0,.8,0,21.54,0,40.27,15.39,52.25,28.4,8.52,9.25,19.2,16,30.87,19.52,13.87,4.18,26.91,10.7,38.76,19.38,18.24,13.37,29.84,35.67,31.02,59.65.36,7.35.23,14.44-.4,21.09-1.87,19.87-10.84,37.85-25.26,50.63-12.9,11.44-28.86,17.57-45.45,17.57-1.9,0-3.8-.08-5.71-.24-48.9-4.14-62.68,16.57-74.84,34.84-6.14,9.22-11.94,17.94-21.65,22.12-3.43,1.48-6.91,2.21-10.43,2.22Z";
+        const MIEDO_D = "M161.96,290.05l-5.81-36.7-1.03,9.65-3.48-5.66-1.73,5.06-5.09,23.38-2.86-32-.35-.26-4.17,18.78-4.12,3.5-3.37.46-5.45,3.54-.15-14.63-4.36,6.92-.49-16.14-.34-1.63-11.78,29.13,3.48-28.26.22-3.55-14.78,31.57,6.86-31.77.75-4.76-12.92,21.16,10.16-31.76-.05-.41-16.8,26.11-.82-9.84,5.25-14.69,1.16-6.49-.44-1.3-4.92,1.99.27-3.43-10.07,9.7-5.29.73-3.06-3.25,1.89-5.84h-1.47s-19.91,14.14-19.91,14.14l13.14-17.89-3.32,1.52-13.49,7.46-2.16-4.53-1.21-3.57.45-5.04,3.4-4.56-15.89,6.97,13.35-14.56,17.19-13.93v-.12s-27.25,11.83-27.25,11.83l6.71-9.55,5.62-4.23-17.2,5.68.45-6.12,3.71-3.45-13.14,1.23,16.05-10.22,7.81-5.03-.32-.47-25.26,2.12,25.54-9.36-3.43-.14-19.66-.08,6.62-4.37-10.84-1.06,1-4.68.12-4.06,13.05-4.11,7.86-1.54-21.43-2.24,15.97-4.69,1.6-1.16-4.53-2.18-24.46-6.61,20.27-1.61-6.88-4.45,18.99,1.07-21.17-6,6.22-4.4,12.02.24-.48-.96-22.44-10.97,17.86,1.12-.88-3.84,18.52,4.21-.64-.92-5.95-5.6-8.68-9.62,19.67,7.01-3.55-3.01-21.72-17.33,23.47,9.5-2.62-5.1,15.93,7.35-1.06-2.31,2.08-.97-12.42-12.76-13.3-17.49,22.36,15.68-14.33-15.95,13.97,6.66,1.2-2.6,6.52,1.42,7.31,5.78-8.34-13.25,9.47,6.54-8.23-16.06,14.03,14.58-16.16-27.1,14.22,14.21-5.13-11.84,6.29-.43,8.52,11.17-10.59-25.55,18.32,25.54.96-1.22,1.81-.94-3.33-15.34,5.73-.47,7.63,14.92-2.26-11.29,3.81.69.67-6.7,2.75-9.37,7,16,1.38-6.68,4.28,9.24.16-9.25,2.46-19.05,6.82,30.51.5-4.18,2.22-26.6,5.3,20.79,2.97-3.75,2.88,15.98.68-1.08,5.36-25.66,1.55,20.51,4.94-26.31,2.43,24.58.83,6,2.09-4.18,4.23-6.25,3.66-3.26,7.36-9.71-1.47,17.64,4.15-6.85,1.9,6.39,5.34-3.67-4.18,19.36,1.56-1.9,7.95-11.72,9.45-8.92-7.01,23.5,1.56.8,2.42,1.66,2.35,2.91-.59,3.15,14.34-16.8-10.92,24.4-.03.48,22.68-26.57-1.46,9.79,3.63.3-.5,6.94-4.72,8.04,8.73-6.07-1.81,6.28,14.69-9.11-14.67,19.5-.45,2.14,3.4-.72,15.18-6.59-12.82,15.06-2.43,3.37,4.84-1.66,29.7-14.58-17.56,15.95h2.04s16.81-3.85,16.81-3.85l-15.48,11.85,7.17-.96-4.03,5.23,12.07-1.15-17.22,11.05.19.42,21.58-4.52.81,2.6-20.37,8.5,22.74-4.07-16.94,7.91,27.15-2.89-30.14,9.85,6.79-.07,16.14,2.68-22.52,5.32,17.62-.35.3,2.7-13.46,2.73,28.46,1.05-24.86,5.7.44,3.02-12.9,1.52,15.15,2.92-12.23,2.27,15.71,4.53-22.94,1.25v.24s15.67,5.22,15.67,5.22l3.12,5.78-7.46.11,18.09,6.68-.59,5.89-28.35-5.94,2.82,1.67,21.05,10.63,1.68,6.87-26.17-8.35,13.67,8.2-15.99-2.29-.69.22,19.39,13.25-1.31,2.38-22.98-9.98.56,1.13,1.45,3.88,19.75,17.59-13.9-3.42-3.88-1.15,15.23,17.04-26.16-17.52,12.9,14.53-17.65-11.43,4.77,6.89-6.16.9-8.21-4.38-1.9-.94,8.39,13.11-4.52-.07,1.92,7.25-4.65-.61-.25,6.77-14.35-16.36.2,1.3,7.23,18.03-7.23-2.94-3.75-.18-4.18-5.12,4.64,14.03-5.17-.23-3.42.78-2.28-1.86,5.07,25.92-14.09-31.74,5.08,23.17-8.05-14.84,1.48,13.39-3.86-.39-2.09,7.93-5.99-6.02-5.38-12.82-2.13-5.56-.34,10.97-2.83,24.03Z";
+        const ANSIEDAD_D = "M204.9,54.86c-7.27-10.07-22.71-5.81-32.58-2.08-7.28,2.75-16.38,9.05-25.36,12.51,10.26-12.27-6.72-31.76-20.81-19.74-5.03,4.29-5.92,9.78-4.35,14.54C108.59,42.72,105.68,5.2,80.2.95c-16.91-2.82-35.79,7.92-46,20.92-8.49,10.81-6.63,20.05,8.57,18.62,8.71-.82,13.17-3.51,21.87,1.67,11.48,6.82,10.33,20.24,20.58,25.46,6.43,3.27,16.58-1.85,16.38-9.5-.21-8.05-13.43-22.51-9.46-29.65,1.58-2.85,4.74-1.97,6.99-.45,14.2,9.53,11.32,38.41,31.36,43.69,21.42,5.65,35.29-17.23,52.76-16.22,14.25.82,18.02,13.28,12.88,24.96-3.35,7.62-10.64,12.94-18.54,15.14-22.62,6.31-32.57-13.64-51.97-20.05-11.77-3.89-16.58-3.16-28.27-1.46-4.96.72-15.4,3.41-19.53.85-9.17-5.67-8.65-23.65-16.47-29.76-13.63-10.66-36.65,5.71-45.38,16.52-12.32,15.27-26.85,51.06-1.44,61.67,13.63,5.7,33.16-13.39,44.84-19.64,6.77-3.62,14.26-1.27,10.56,7.41-1.03,2.43-6.77,9.67-5.27,11.73,5.14,7.07,17.7-4.53,22.25-7.25,4.77-2.84,13.46-4.56,18.27-1.11,3.22,2.32,5.32,7.5,3.56,11.22-7.81,16.49-37.84-1.87-41.48,21.38-2.5,15.98,13.3,31.58,27.57,35.78,15.43,4.54,30.68.59,25.5-18.88-1.05-3.94-6.12-13.57-5.72-16.72.09-.73.19-1.23.6-1.88,2.42-3.84,14.33-5.35,18.89-7.26,20.16-8.44,17.21-29.97-.14-39.5-14.68-8.06-30.48,4.88-43.6,9.1-3.87,1.24-7.94,1.17-10.22-2.64-2.57-4.31,1.01-6.93-5.98-10.09-10.15-4.59-14.61,5.17-21.09,10.45-11.64,9.48-27.67,8.21-31.76-8.23-1.83-7.37-.23-20.67,8.38-23.09,7.25-2.04,10.71,5.35,15.29,9.09,14.31,11.67,26.68-8.32,38.13-2.25,8.16,4.32,11.53,13.59,22.43,14.46,10.09.81,17.93-12.34,28.43-4.57,12.28,9.09,10.95,28.99,30.61,27.2,21.62-1.96,55.39-42.38,40.32-63.25Z";
+        const ALEGRIA_D = "M140,244.39c-7.65,0-15.69-4.33-17.83-14.81l-2.18-10.63-2.72,10.51c-3.08,11.93-13.56,15.32-21.98,13.42-8.43-1.9-16.43-9.46-14.1-21.56l2.06-10.66-6.53,8.67c-7.41,9.84-18.39,8.97-25.45,3.99-7.06-4.98-11.56-15.02-4.78-25.31l5.98-9.06-9.35,5.51c-10.62,6.26-20.42,1.25-25.04-6.06-4.61-7.3-4.93-18.31,5.27-25.21l8.99-6.08-10.75,1.51c-12.2,1.72-19.34-6.66-20.81-15.18-1.47-8.51,2.45-18.8,14.52-21.27l10.63-2.18-10.51-2.72C3.51,114.19.12,103.72,2.02,95.29c1.9-8.43,9.46-16.43,21.56-14.1l10.66,2.06-8.67-6.53c-9.84-7.41-8.97-18.39-3.99-25.45,4.98-7.06,15.03-11.56,25.31-4.77l9.06,5.98-5.51-9.35c-6.26-10.62-1.25-20.42,6.06-25.04,7.3-4.61,18.31-4.93,25.21,5.27l6.08,8.99-1.51-10.75c-1.72-12.2,6.66-19.34,15.18-20.81,8.51-1.47,18.8,2.45,21.27,14.52l2.18,10.63,2.72-10.51c3.08-11.93,13.56-15.32,21.98-13.42,8.43,1.9,16.43,9.46,14.1,21.56l-2.06,10.66,6.53-8.67c7.41-9.84,18.39-8.97,25.45-3.99,7.06,4.98,11.56,15.02,4.78,25.31l-5.98,9.06,9.35-5.51c10.62-6.26,20.42-1.25,25.04,6.06,4.62,7.3,4.93,18.31-5.27,25.21l-8.99,6.08,10.75-1.51c12.21-1.72,19.34,6.66,20.81,15.18s-2.45,18.8-14.52,21.27l-10.63,2.18,10.51,2.72c11.93,3.08,15.32,13.56,13.42,21.98-1.9,8.43-9.46,16.43-21.56,14.1l-10.66-2.06,8.67,6.53c9.84,7.42,8.97,18.39,3.99,25.45-4.98,7.06-15.02,11.56-25.31,4.77l-9.06-5.98,5.51,9.35c6.26,10.62,1.25,20.42-6.06,25.04-7.3,4.62-18.31,4.93-25.21-5.27l-6.08-8.99,1.51,10.75c1.72,12.2-6.66,19.34-15.17,20.81-1.12.19-2.28.29-3.44.29Z";
+        const ASCO_D = "M182.85,123.82c.32-.83.67-1.81.96-2.8,1.47-4.98,1.46-10.27,1.46-10.27,0-8.12-2.76-14.21-3.97-16.6-2.23-4.4-4.92-7.48-6.76-9.32-3.42-3.42-6.88-5.51-9.32-6.75,3.39-5.42,5.35-11.82,5.35-18.69,0-13.12-7.14-24.55-17.73-30.66,1.32-2.63,2.08-5.59,2.08-8.73,0-10.78-8.74-19.5-19.5-19.5-3.76,0-7.27,1.06-10.24,2.9-5.56,3.44-9.26,9.59-9.26,16.6,0,3.06.71,5.96,1.97,8.54-4.19,2.35-7.86,5.53-10.77,9.31-2.24,2.89-4.02,6.15-5.26,9.66-8.37-8.28-19.88-13.39-32.59-13.39-24.46,0-44.48,18.95-46.22,42.97-8.25,2.28-14.32,9.82-14.32,18.79,0,10.77,8.74,19.5,19.51,19.5,3.04,0,5.91-.71,8.47-1.95,3.77,3.72,8.16,6.82,13.02,9.08-.35.55-.69,1.09-1.02,1.65-.42.72-.81,1.47-1.19,2.22-4.36-2.18-9.27-3.4-14.48-3.4-17.97,0-32.54,14.56-32.54,32.53s14.57,32.53,32.54,32.53c8.44,0,16.15-3.22,21.93-8.5h0c3.07,2.31,22.94,16.74,46.82,10.58,9.74-2.52,16.71-7.57,20.83-11.22,1.38-1.54,8.07-9.18,10.82-18.91,1.7-6.03,1.74-12.29,1.74-12.59,0-.88-.02-1.74-.07-2.59,4.19,1.68,8.76,2.59,13.53,2.59,1.38,0,2.74-.08,4.08-.23.16,13.05,10.78,23.58,23.87,23.58s23.88-10.69,23.88-23.88c0-11.02-7.46-20.29-17.61-23.04Z";
+        const IRA_COORDS = [194.65,99.47, 280.11,33.43, 238.93,124.4, 321.73,164.91, 231.01,220.25, 250.78,278.85, 179.56,227.87, 29.35,313.7, 95.34,200.75, 4.17,172.89, 104.43,126.08, 82.13,3.86];
+
+        function buildIraPath() {
+            const p = new Path2D();
+            p.moveTo(IRA_COORDS[0], IRA_COORDS[1]);
+            for (let i = 2; i < IRA_COORDS.length; i += 2) {
+                p.lineTo(IRA_COORDS[i], IRA_COORDS[i + 1]);
+            }
+            p.closePath();
+            return p;
+        }
+
+        const EMOCIONES = {
+            tristeza: {
+                nombre: 'Tristeza',
+                figuraSrc: 'figuras/tristeza.svg',
+                rgb: [25, 115, 255],
+                colorConfig: { hueMin: 212, hueMax: 242, satMin: 88, satMax: 100, lightMin: 48, lightMax: 66 },
+                vbW: 369.21, vbH: 278.18,
+                path2d: new Path2D(TRISTEZA_D)
+            },
+            miedo: {
+                nombre: 'Miedo',
+                figuraSrc: 'figuras/miedo.svg',
+                rgb: [140, 80, 235],
+                colorConfig: { hueMin: 268, hueMax: 288, satMin: 78, satMax: 96, lightMin: 46, lightMax: 66 },
+                vbW: 299.21, vbH: 293.71,
+                path2d: new Path2D(MIEDO_D)
+            },
+            ira: {
+                nombre: 'Ira',
+                figuraSrc: 'figuras/ira.svg',
+                rgb: [255, 10, 20],
+                colorConfig: { hueMin: 356, hueMax: 3, satMin: 95, satMax: 100, lightMin: 50, lightMax: 62 },
+                vbW: 325.9, vbH: 317.56,
+                path2d: buildIraPath()
+            },
+            ansiedad: {
+                nombre: 'Ansiedad',
+                figuraSrc: 'figuras/ansiedad.svg',
+                rgb: [255, 105, 30],
+                colorConfig: { hueMin: 18, hueMax: 28, satMin: 95, satMax: 100, lightMin: 48, lightMax: 62 },
+                vbW: 209.16, vbH: 185.09,
+                path2d: new Path2D(ANSIEDAD_D)
+            },
+            alegria: {
+                nombre: 'Alegría',
+                figuraSrc: 'figuras/alegria.svg',
+                rgb: [255, 205, 25],
+                colorConfig: { hueMin: 42, hueMax: 64, satMin: 90, satMax: 100, lightMin: 50, lightMax: 65 },
+                vbW: 244.89, vbH: 244.89,
+                path2d: new Path2D(ALEGRIA_D)
+            },
+            asco: {
+                nombre: 'Asco',
+                figuraSrc: 'figuras/asco.svg',
+                rgb: [140, 210, 35],
+                colorConfig: { hueMin: 80, hueMax: 125, satMin: 75, satMax: 100, lightMin: 45, lightMax: 70 },
+                vbW: 200.96, vbH: 192.13,
+                path2d: new Path2D(ASCO_D)
+            }
+        };
+
+        // =========================================================================
+        // 3. SISTEMA "PULSOS EN EL TIEMPO" EN CANVAS 2D + REGULADOR DE PULSOS Y ONDA
+        // =========================================================================
+        let emocionActivaKey = null;
+        let seleccionManualKey = null;
+        let isMouseDown = false;
+        let interactionStep = 0;
+
+        const BASE_DRAW_SIZE = 150;
+        const CORE_SCALE = 0.88;
+        const MIN_PULSE_SCALE = 0.90;
+        const BASE_MAX_PULSE_SCALE = 4.10;
+        const BASE_PULSE_SPEED_PER_SEC = 1.65;
+        const BASE_PULSE_EMIT_INTERVAL = 620;
+        const MAX_WAVES_PER_PROJ = 6;
+
+        const PULSE_RATE_STORAGE_KEY = 'malla_galactica_pulse_rate_v1';
+        const WAVE_SIZE_STORAGE_KEY = 'malla_galactica_wave_size_v1';
+        let pulseRateMultiplier = 1.0;
+        let waveSizeMultiplier = 1.0;
+
+        const pulseRateSlider = document.getElementById('pulse-rate');
+        const pulseRateValEl = document.getElementById('pulse-rate-val');
+        const pulseRateResetBtn = document.getElementById('pulse-rate-reset');
+
+        const waveSizeSlider = document.getElementById('wave-size');
+        const waveSizeValEl = document.getElementById('wave-size-val');
+        const waveSizeResetBtn = document.getElementById('wave-size-reset');
+
+        try {
+            const savedPulseRate = parseInt(localStorage.getItem(PULSE_RATE_STORAGE_KEY), 10);
+            if (!isNaN(savedPulseRate) && savedPulseRate >= 20 && savedPulseRate <= 200) {
+                pulseRateMultiplier = savedPulseRate / 100;
+            }
+            const savedWaveSize = parseInt(localStorage.getItem(WAVE_SIZE_STORAGE_KEY), 10);
+            if (!isNaN(savedWaveSize) && savedWaveSize >= 30 && savedWaveSize <= 250) {
+                waveSizeMultiplier = savedWaveSize / 100;
+            }
+        } catch (_) {}
+
+        function getEffectiveMaxPulseScale() {
+            return MIN_PULSE_SCALE + (BASE_MAX_PULSE_SCALE - MIN_PULSE_SCALE) * waveSizeMultiplier;
+        }
+
+        function applyPulseRate(pctVal) {
+            const clampedPct = Math.max(20, Math.min(200, Number(pctVal) || 100));
+            pulseRateMultiplier = clampedPct / 100;
+            pulseRateSlider.value = String(clampedPct);
+            pulseRateValEl.textContent = `${clampedPct}%`;
+            try {
+                localStorage.setItem(PULSE_RATE_STORAGE_KEY, String(clampedPct));
+            } catch (_) {}
+        }
+
+        function applyWaveSize(pctVal) {
+            const clampedPct = Math.max(30, Math.min(250, Number(pctVal) || 100));
+            waveSizeMultiplier = clampedPct / 100;
+            waveSizeSlider.value = String(clampedPct);
+            waveSizeValEl.textContent = `${clampedPct}%`;
+            try {
+                localStorage.setItem(WAVE_SIZE_STORAGE_KEY, String(clampedPct));
+            } catch (_) {}
+        }
+
+        applyPulseRate(Math.round(pulseRateMultiplier * 100));
+        applyWaveSize(Math.round(waveSizeMultiplier * 100));
+
+        pulseRateSlider.addEventListener('input', (e) => {
+            e.stopPropagation();
+            applyPulseRate(e.target.value);
+        });
+        pulseRateSlider.addEventListener('pointerdown', (e) => e.stopPropagation());
+        pulseRateSlider.addEventListener('click', (e) => e.stopPropagation());
+        pulseRateResetBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            applyPulseRate(100);
+        });
+
+        waveSizeSlider.addEventListener('input', (e) => {
+            e.stopPropagation();
+            applyWaveSize(e.target.value);
+        });
+        waveSizeSlider.addEventListener('pointerdown', (e) => e.stopPropagation());
+        waveSizeSlider.addEventListener('click', (e) => e.stopPropagation());
+        waveSizeResetBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            applyWaveSize(100);
+        });
+
+        const activeProjections = new Map();
+        let canvasNeedsClear = false;
+
+        function getDynamicColorString(config) {
+            interactionStep += 0.15;
+            const span = ((config.hueMax - config.hueMin) + 360) % 360;
+            const centerHue = (config.hueMin + span * 0.5) % 360;
+            const amplitude = span * 0.5;
+            const baseHue = centerHue + Math.sin(interactionStep) * (amplitude * 0.85);
+            const h = (Math.round(baseHue) + 360) % 360;
+            const s = Math.round((config.satMin + config.satMax) * 0.5);
+            const l = Math.round((config.lightMin + config.lightMax) * 0.5);
+            return `hsl(${h}, ${s}%, ${l}%)`;
+        }
+
+        function upsertProjection(id, x, y, emotionKey, scaleMultiplier = 1) {
+            if (!isSecondScreen || !emotionKey || !EMOCIONES[emotionKey]) return;
+
+            let proj = activeProjections.get(id);
+            if (!proj || proj.emotionKey !== emotionKey) {
+                const maxScaleNow = getEffectiveMaxPulseScale();
+                const span = maxScaleNow - MIN_PULSE_SCALE;
+                proj = {
+                    id,
+                    emotionKey,
+                    colorStr: getDynamicColorString(EMOCIONES[emotionKey].colorConfig),
+                    waves: [
+                        MIN_PULSE_SCALE + span * 0.66,
+                        MIN_PULSE_SCALE + span * 0.33,
+                        MIN_PULSE_SCALE
+                    ],
+                    x,
+                    y,
+                    targetX: x,
+                    targetY: y,
+                    scaleMultiplier,
+                    targetScale: scaleMultiplier,
+                    alpha: 0.05,
+                    lastEmitTime: performance.now(),
+                    removing: false
+                };
+                activeProjections.set(id, proj);
+            }
+
+            proj.removing = false;
+            proj.targetX = x;
+            proj.targetY = y;
+            proj.targetScale = scaleMultiplier;
+        }
+
+        function removeProjection(id) {
+            const proj = activeProjections.get(id);
+            if (!proj) return;
+            proj.removing = true;
+        }
+
+        function syncTrackedProjections(activeIds) {
+            for (const [id, proj] of activeProjections.entries()) {
+                if (id === 'manual') continue;
+                if (!activeIds.has(id) && !proj.removing) {
+                    proj.removing = true;
+                }
+            }
+        }
+
+        function limpiarTodasLasProyecciones() {
+            activeProjections.clear();
+            pctx.clearRect(0, 0, stageW, stageH);
+            canvasNeedsClear = false;
+        }
+
+        function drawEmocionPath(ctx, emo, x, y, scale, alpha) {
+            if (alpha <= 0.005) return;
+            const fitScale = (BASE_DRAW_SIZE / emo.vbW) * scale;
+            const offsetX = -emo.vbW * 0.5;
+            const offsetY = -emo.vbH * 0.5;
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.translate(x, y);
+            ctx.scale(fitScale, fitScale);
+            ctx.translate(offsetX, offsetY);
+            ctx.fill(emo.path2d);
+            ctx.restore();
+        }
+
+        let lastPulseFrameTime = performance.now();
+        function updatePulsesLoop(now) {
+            const dt = Math.min(0.05, Math.max(0, (now - lastPulseFrameTime) / 1000));
+            lastPulseFrameTime = now;
+
+            if (isSecondScreen && activeProjections.size > 0) {
+                pctx.clearRect(0, 0, stageW, stageH);
+                pctx.globalCompositeOperation = 'lighter';
+                canvasNeedsClear = true;
+
+                const effectiveMaxScale = getEffectiveMaxPulseScale();
+                const totalSpan = Math.max(0.05, effectiveMaxScale - MIN_PULSE_SCALE);
+                const currentEmitInterval = BASE_PULSE_EMIT_INTERVAL / pulseRateMultiplier;
+                // Escala también la velocidad radial para que el ciclo de vida de la onda sea proporcional al tamaño
+                const currentPulseSpeed = BASE_PULSE_SPEED_PER_SEC * pulseRateMultiplier * Math.sqrt(waveSizeMultiplier);
+                const lerpFactor = 1 - Math.exp(-26 * dt);
+
+                for (const [id, proj] of activeProjections.entries()) {
+                    proj.x += (proj.targetX - proj.x) * lerpFactor;
+                    proj.y += (proj.targetY - proj.y) * lerpFactor;
+                    proj.scaleMultiplier += (proj.targetScale - proj.scaleMultiplier) * lerpFactor;
+
+                    if (proj.removing) {
+                        proj.alpha -= dt * 5.5;
+                        if (proj.alpha <= 0) {
+                            activeProjections.delete(id);
+                            continue;
+                        }
+                    } else if (proj.alpha < 1) {
+                        proj.alpha = Math.min(1, proj.alpha + dt * 6.0);
+                    }
+
+                    if (!proj.removing && (now - proj.lastEmitTime >= currentEmitInterval)) {
+                        proj.lastEmitTime = now;
+                        if (proj.waves.length >= MAX_WAVES_PER_PROJ) {
+                            proj.waves.shift();
+                        }
+                        proj.waves.push(MIN_PULSE_SCALE);
+                    }
+
+                    const emo = EMOCIONES[proj.emotionKey];
+                    pctx.fillStyle = proj.colorStr;
+
+                    for (let i = proj.waves.length - 1; i >= 0; i--) {
+                        const waveScale = proj.waves[i] + currentPulseSpeed * dt;
+                        if (waveScale >= effectiveMaxScale) {
+                            proj.waves.splice(i, 1);
+                        } else {
+                            proj.waves[i] = waveScale;
+                            const pctRemaining = 1 - ((waveScale - MIN_PULSE_SCALE) / totalSpan);
+                            const waveAlpha = Math.max(0, pctRemaining * 0.72) * proj.alpha;
+                            drawEmocionPath(
+                                pctx,
+                                emo,
+                                proj.x,
+                                proj.y,
+                                waveScale * proj.scaleMultiplier,
+                                waveAlpha
+                            );
+                        }
+                    }
+
+                    drawEmocionPath(
+                        pctx,
+                        emo,
+                        proj.x,
+                        proj.y,
+                        CORE_SCALE * proj.scaleMultiplier,
+                        proj.alpha
+                    );
+                }
+
+                pctx.globalCompositeOperation = 'source-over';
+            } else if (canvasNeedsClear) {
+                pctx.clearRect(0, 0, stageW, stageH);
+                canvasNeedsClear = false;
+            }
+
+            requestAnimationFrame(updatePulsesLoop);
+        }
+        requestAnimationFrame(updatePulsesLoop);
+
+        // =========================================================================
+        // 4. BOTONES MANUALES E INTERACCIÓN CON PUNTERO
+        // =========================================================================
+        const fragment = document.createDocumentFragment();
+        Object.entries(EMOCIONES).forEach(([key, data]) => {
+            const btn = document.createElement('button');
+            btn.className = 'btn-figura';
+            btn.dataset.emocion = key;
+            btn.setAttribute('aria-label', data.nombre);
+            btn.title = data.nombre;
+
+            const img = document.createElement('img');
+            img.src = data.figuraSrc;
+            img.alt = data.nombre;
+
+            btn.appendChild(img);
+            fragment.appendChild(btn);
+
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (!isSettingsOpen) return;
+                seleccionManualKey = (seleccionManualKey === key) ? null : key;
+                seleccionarEmocion(seleccionManualKey);
+                if (!seleccionManualKey) {
+                    removeProjection('manual');
+                }
+            });
+        });
+        panelFiguras.appendChild(fragment);
+
+        function seleccionarEmocion(key) {
+            emocionActivaKey = key;
+            document.querySelectorAll('.btn-figura').forEach((btn) => {
+                btn.classList.toggle('activo', btn.dataset.emocion === emocionActivaKey);
+            });
+            body.classList.toggle('modo-activo', emocionActivaKey !== null && isSettingsOpen);
+        }
+
+        window.addEventListener('pointerdown', (e) => {
+            if (!isSettingsOpen || !isSecondScreen || e.target.closest('.panel-figuras') || e.target.closest('#cam-ui') || e.target.closest('#home-btn') || e.target.closest('#settings-gear-btn') || !seleccionManualKey) return;
+            isMouseDown = true;
+            upsertProjection('manual', e.clientX, e.clientY, seleccionManualKey, 1);
+        }, { passive: true });
+
+        window.addEventListener('pointermove', (e) => {
+            if (!isSettingsOpen || !isSecondScreen || !isMouseDown || !seleccionManualKey) return;
+            upsertProjection('manual', e.clientX, e.clientY, seleccionManualKey, 1);
+        }, { passive: true });
+
+        window.addEventListener('pointerup', () => {
+            if (isMouseDown) {
+                isMouseDown = false;
+                removeProjection('manual');
+            }
+        }, { passive: true });
+
+        // =========================================================================
+        // 5. DETECCIÓN MULTI-FIGURA PERSISTENTE POR REGISTRO DE VÉRTICES
+        // =========================================================================
+        (function () {
+            const MAX_FIGURAS_SIMULTANEAS = 6;
+            const STORAGE_KEY = 'malla_galactica_ref_v1';
+            const BRIGHTNESS_STORAGE_KEY = 'malla_galactica_brightness_v1';
+            const ZOOM_STORAGE_KEY = 'malla_galactica_zoom_v1';
+            const DEFAULT_REF = {
+                "tristeza": [{"h3":-0.326,"h4":-1.43,"sol":0.576,"fd":[0.009,0.028,0.052,0.185,0.043,0.039,0.06,0.018,0.066,0.048]}],
+                "asco":     [{"h3":0.026,"h4":-2.007,"sol":0.873,"fd":[0.008,0.009,0.057,0.059,0.021,0.019,0.033,0.006,0.028,0.011]}],
+                "alegria":  [{"h3":-0.943,"h4":-1.372,"sol":0.747,"fd":[0.023,0.004,0.021,0.012,0.01,0.009,0.011,0.022,0.017,0.007]}],
+                "ansiedad": [{"h3":0.107,"h4":-2.595,"sol":0.824,"fd":[0.011,0.014,0.081,0.062,0.041,0.045,0.017,0.02,0.013,0.017]}],
+                "ira":      [{"h3":-0.735,"h4":-2.2,"sol":0.456,"fd":[0.023,0.01,0.023,0.055,0.049,0.017,0.086,0.009,0.035,0.083]}],
+                "miedo":    [{"h3":-0.349,"h4":-0.983,"sol":0.501,"fd":[0.027,0.061,0.093,0.082,0.074,0.07,0.078,0.05,0.047,0.035]}]
+            };
+
+            let REF_3D = DEFAULT_REF;
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) REF_3D = JSON.parse(saved);
+            } catch (_) {}
+
+            let latestHandLandmarks = [];
+            let mpHandsReady = false;
+            let mpBusy = false;
+            let lastMpTime = 0;
+
+            let mpHands = null;
+            if (typeof Hands !== 'undefined') {
+                mpHands = new Hands({
+                    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+                });
+                mpHands.setOptions({
+                    maxNumHands: 2,
+                    modelComplexity: 0,
+                    minDetectionConfidence: 0.45,
+                    minTrackingConfidence: 0.45
+                });
+                mpHands.onResults((results) => {
+                    latestHandLandmarks = results.multiHandLandmarks || [];
+                    mpBusy = false;
+                });
+                mpHandsReady = true;
+            }
+
+            let bufSize = 0;
+            let bufGray = null;
+            let bufRaw = null;
+            let bufMask = null;
+            let bufSeen = null;
+            let bufCompMask = null;
+            const hist = new Int32Array(256);
+            const floodStack = new Int32Array(65536);
+
+            function ensureBuffers(total) {
+                if (bufSize === total) return;
+                bufSize = total;
+                bufGray = new Uint8Array(total);
+                bufRaw = new Uint8Array(total);
+                bufMask = new Uint8Array(total);
+                bufSeen = new Uint8Array(total);
+                bufCompMask = new Uint8Array(total);
+            }
+
+            function majorityInPlace(raw, out, w, h) {
+                out.fill(0);
+                for (let y = 1; y < h - 1; y++) {
+                    const row = y * w;
+                    for (let x = 1; x < w - 1; x++) {
+                        const i = row + x;
+                        const n = raw[i - w - 1] + raw[i - w] + raw[i - w + 1] +
+                                  raw[i - 1]     + raw[i]     + raw[i + 1] +
+                                  raw[i + w - 1] + raw[i + w] + raw[i + w + 1];
+                        out[i] = n >= 5 ? 1 : 0;
+                    }
+                }
+            }
+
+            function hull(pts) {
+                const copy = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+                const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+                const lo = [], up = [];
+                for (const p of copy) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+                for (let i = copy.length - 1; i >= 0; i--) { const p = copy[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+                lo.pop(); up.pop();
+                return lo.concat(up);
+            }
+
+            function polyArea(p) {
+                let a = 0;
+                for (let i = 0; i < p.length; i++) {
+                    const q = p[(i + 1) % p.length];
+                    a += p[i][0] * q[1] - q[0] * p[i][1];
+                }
+                return Math.abs(a) / 2;
+            }
+
+            const MOORE_DIRS = [
+                [1, 0], [1, 1], [0, 1], [-1, 1],
+                [-1, 0], [-1, -1], [0, -1], [1, -1]
+            ];
+
+            function traceContourMoore(compMask, w, h, startIdx) {
+                let sx = startIdx % w;
+                let sy = (startIdx / w) | 0;
+                let cx = sx, cy = sy;
+                let backtrackDir = 6;
+                const contour = [[cx, cy]];
+                const maxSteps = w * h;
+                let firstStepDir = -1;
+
+                for (let step = 0; step < maxSteps; step++) {
+                    let found = false;
+                    for (let k = 1; k <= 8; k++) {
+                        const d = (backtrackDir + k) & 7;
+                        const nx = cx + MOORE_DIRS[d][0];
+                        const ny = cy + MOORE_DIRS[d][1];
+                        if (nx >= 0 && nx < w && ny >= 0 && ny < h && compMask[ny * w + nx]) {
+                            if (step === 0) firstStepDir = d;
+                            else if (cx === sx && cy === sy && d === firstStepDir) {
+                                return contour;
+                            }
+                            cx = nx;
+                            cy = ny;
+                            backtrackDir = (d + 5) & 7;
+                            contour.push([cx, cy]);
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (!found) break;
+                }
+                return contour;
+            }
+
+            function simplifyClosedPolygon(pts, epsilon) {
+                if (pts.length < 4) return pts;
+                let farIdx = 1, maxD = -1;
+                for (let i = 1; i < pts.length; i++) {
+                    const d = Math.hypot(pts[i][0] - pts[0][0], pts[i][1] - pts[0][1]);
+                    if (d > maxD) { maxD = d; farIdx = i; }
+                }
+
+                function rdp(slice) {
+                    if (slice.length < 3) return slice;
+                    let dmax = 0, index = 0;
+                    const end = slice.length - 1;
+                    const [x1, y1] = slice[0], [x2, y2] = slice[end];
+                    const dx = x2 - x1, dy = y2 - y1;
+                    const len = Math.hypot(dx, dy) || 1e-9;
+
+                    for (let i = 1; i < end; i++) {
+                        const [x0, y0] = slice[i];
+                        const d = Math.abs(dy * x0 - dx * y0 + x2 * y1 - y2 * x1) / len;
+                        if (d > dmax) { index = i; dmax = d; }
+                    }
+                    if (dmax > epsilon) {
+                        const r1 = rdp(slice.slice(0, index + 1));
+                        const r2 = rdp(slice.slice(index));
+                        return r1.slice(0, -1).concat(r2);
+                    }
+                    return [slice[0], slice[end]];
+                }
+
+                const part1 = rdp(pts.slice(0, farIdx + 1));
+                const part2 = rdp(pts.slice(farIdx).concat([pts[0]]));
+                return part1.slice(0, -1).concat(part2.slice(0, -1));
+            }
+
+            function extractAllFigureVertices(contour, bbox) {
+                if (contour.length < 4) return contour;
+                const diag = Math.hypot(bbox[2] - bbox[0], bbox[3] - bbox[1]);
+                const eps = Math.max(0.7, diag * 0.011);
+                const poly = simplifyClosedPolygon(contour, eps);
+                if (poly.length <= 4) return poly;
+
+                const minVertexDist = Math.max(1.3, diag * 0.02);
+                const vertices = [];
+                const n = poly.length;
+
+                for (let i = 0; i < n; i++) {
+                    const prev = poly[(i - 1 + n) % n];
+                    const curr = poly[i];
+                    const next = poly[(i + 1) % n];
+                    const v1x = prev[0] - curr[0], v1y = prev[1] - curr[1];
+                    const v2x = next[0] - curr[0], v2y = next[1] - curr[1];
+                    const m1 = Math.hypot(v1x, v1y), m2 = Math.hypot(v2x, v2y);
+                    if (m1 < 0.7 || m2 < 0.7) continue;
+
+                    const cosAng = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (m1 * m2)));
+                    const angleDeg = Math.acos(cosAng) * (180 / Math.PI);
+
+                    if (angleDeg < 174) {
+                        const last = vertices[vertices.length - 1];
+                        if (!last || Math.hypot(curr[0] - last[0], curr[1] - last[1]) >= minVertexDist) {
+                            vertices.push(curr);
+                        }
+                    }
+                }
+
+                if (vertices.length > 2) {
+                    const first = vertices[0];
+                    const last = vertices[vertices.length - 1];
+                    if (Math.hypot(first[0] - last[0], first[1] - last[1]) < minVertexDist) {
+                        vertices.pop();
+                    }
+                }
+
+                return vertices.length >= 3 ? vertices : poly;
+            }
+
+            const NANG = 64, NHARM = 10;
+            const COS_TAB = [], SIN_TAB = [];
+            for (let k = 1; k <= NHARM; k++) {
+                const cRow = new Float64Array(NANG), sRow = new Float64Array(NANG);
+                for (let i = 0; i < NANG; i++) {
+                    const th = 2 * Math.PI * k * i / NANG;
+                    cRow[i] = Math.cos(th);
+                    sRow[i] = Math.sin(th);
+                }
+                COS_TAB.push(cRow);
+                SIN_TAB.push(sRow);
+            }
+            const radBuf = new Float64Array(NANG);
+
+            function describe(idx, w, h, touchesBorder) {
+                const n = idx.length;
+                let sx = 0, sy = 0;
+                for (let k = 0; k < n; k++) { const i = idx[k]; sx += i % w; sy += (i / w) | 0; }
+                const cx = sx / n, cy = sy / n;
+                let a = 0, b = 0, c = 0, x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+
+                let topLeftStart = -1;
+                for (let k = 0; k < n; k++) {
+                    const i = idx[k], px = i % w, py = (i / w) | 0, dx = px - cx, dy = py - cy;
+                    bufCompMask[i] = 1;
+                    if (topLeftStart === -1 || i < topLeftStart) topLeftStart = i;
+                    a += dx * dx; b += dx * dy; c += dy * dy;
+                    if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+                }
+
+                const cleanupComp = () => {
+                    for (let k = 0; k < n; k++) bufCompMask[idx[k]] = 0;
+                };
+
+                const bw = (x1 - x0 + 1);
+                const bh = (y1 - y0 + 1);
+                const aspect = bw / Math.max(1, bh);
+                const minAspect = touchesBorder ? 0.22 : 0.38;
+                const maxAspect = touchesBorder ? 4.0 : 2.65;
+                if (aspect < minAspect || aspect > maxAspect) { cleanupComp(); return null; }
+
+                const rectangularity = n / (bw * bh);
+                if (rectangularity > 0.94 || rectangularity < 0.12) { cleanupComp(); return null; }
+
+                a /= n; b /= n; c /= n;
+                const tr = a + c, det = Math.max(1e-9, a * c - b * b), s = Math.sqrt(det), t = Math.sqrt(tr + 2 * s);
+                const ia = (c + s) / (s * t), ib = -b / (s * t), ic = (a + s) / (s * t);
+                let m30 = 0, m03 = 0, m21 = 0, m12 = 0;
+                radBuf.fill(0);
+                const bpts = [];
+
+                for (let k = 0; k < n; k++) {
+                    const i = idx[k], px = i % w, py = (i / w) | 0, dx = px - cx, dy = py - cy;
+                    const u = ia * dx + ib * dy, v = ib * dx + ic * dy;
+                    m30 += u * u * u; m03 += v * v * v; m21 += u * u * v; m12 += u * v * v;
+                    let ang = Math.atan2(v, u); if (ang < 0) ang += 2 * Math.PI;
+                    const bi = Math.min(NANG - 1, (ang / (2 * Math.PI) * NANG) | 0), r = Math.hypot(u, v);
+                    if (r > radBuf[bi]) radBuf[bi] = r;
+                    if (px === 0 || px === w - 1 || py === 0 || py === h - 1 ||
+                        !bufCompMask[i - 1] || !bufCompMask[i + 1] || !bufCompMask[i - w] || !bufCompMask[i + w]) {
+                        bpts.push([px, py]);
+                    }
+                }
+
+                const compactness = (4 * Math.PI * n) / Math.max(1, bpts.length * bpts.length);
+                if (compactness < 0.035) { cleanupComp(); return null; }
+
+                const n30 = m30 / n, n03 = m03 / n, n21 = m21 / n, n12 = m12 / n;
+                const h3 = (n30 - 3 * n12) ** 2 + (3 * n21 - n03) ** 2;
+                const h4 = (n30 + n12) ** 2 + (n21 + n03) ** 2;
+                let mr = 0; for (let i = 0; i < NANG; i++) mr += radBuf[i]; mr /= NANG;
+
+                const fd = [];
+                for (let k = 0; k < NHARM; k++) {
+                    let re = 0, im = 0;
+                    const cRow = COS_TAB[k], sRow = SIN_TAB[k];
+                    for (let i = 0; i < NANG; i++) {
+                        re += radBuf[i] * cRow[i];
+                        im += radBuf[i] * sRow[i];
+                    }
+                    fd.push(Math.hypot(re, im) / (NANG * mr + 1e-9));
+                }
+
+                const hl = hull(bpts);
+                const sol = hl.length > 2 ? Math.min(1, n / polyArea(hl)) : 1;
+                if (sol < 0.28) { cleanupComp(); return null; }
+
+                const bbox = [x0, y0, x1, y1];
+                const orderedContour = topLeftStart !== -1 ? traceContourMoore(bufCompMask, w, h, topLeftStart) : bpts;
+                cleanupComp();
+
+                const vertices = extractAllFigureVertices(orderedContour, bbox);
+                if (vertices.length < 3) return null;
+
+                const lg = v => Math.log10(Math.abs(v) + 1e-9);
+                return { area: n, cx, cy, bbox, vertices, touchesBorder, f: { h3: lg(h3), h4: lg(h4), sol, fd } };
+            }
+
+            function segment(rgba, w, h, minArea, maxFrac) {
+                maxFrac = maxFrac || 0.42;
+                const total = w * h;
+                ensureBuffers(total);
+                hist.fill(0);
+
+                for (let i = 0; i < total; i++) {
+                    const o = i << 2;
+                    const lum = (77 * rgba[o] + 150 * rgba[o + 1] + 29 * rgba[o + 2]) >> 8;
+                    bufGray[i] = lum;
+                    hist[lum]++;
+                }
+
+                let sum = 0;
+                for (let t = 0; t < 256; t++) sum += t * hist[t];
+                if (total < 100) return [];
+
+                let sumB = 0, wB = 0, wF = 0, varMax = 0, threshold = 128;
+                for (let t = 0; t < 256; t++) {
+                    wB += hist[t];
+                    if (wB === 0) continue;
+                    wF = total - wB;
+                    if (wF === 0) break;
+                    sumB += t * hist[t];
+                    const mB = sumB / wB;
+                    const mF = (sum - sumB) / wF;
+                    const varBetween = wB * wF * (mB - mF) * (mB - mF);
+                    if (varBetween > varMax) { varMax = varBetween; threshold = t; }
+                }
+
+                let bgR = 0, bgG = 0, bgB = 0, borderSum = 0, borderCount = 0;
+                for (let x = 0; x < w; x++) {
+                    const top = x, bot = (h - 1) * w + x;
+                    borderSum += bufGray[top] + bufGray[bot];
+                    bgR += rgba[top << 2] + rgba[bot << 2];
+                    bgG += rgba[(top << 2) + 1] + rgba[(bot << 2) + 1];
+                    bgB += rgba[(top << 2) + 2] + rgba[(bot << 2) + 2];
+                    borderCount += 2;
+                }
+                for (let y = 0; y < h; y++) {
+                    const left = y * w, right = y * w + (w - 1);
+                    borderSum += bufGray[left] + bufGray[right];
+                    bgR += rgba[left << 2] + rgba[right << 2];
+                    bgG += rgba[(left << 2) + 1] + rgba[(right << 2) + 1];
+                    bgB += rgba[(left << 2) + 2] + rgba[(right << 2) + 2];
+                    borderCount += 2;
+                }
+
+                bgR /= borderCount;
+                bgG /= borderCount;
+                bgB /= borderCount;
+                const lightBg = (borderSum / borderCount) > threshold;
+                const interClassStd = Math.sqrt(varMax / (total * total));
+
+                const marginLum = 8;
+                for (let i = 0; i < total; i++) {
+                    const o = i << 2;
+                    const byLum = interClassStd >= 20 && (lightBg
+                        ? bufGray[i] < (threshold - marginLum)
+                        : bufGray[i] > (threshold + marginLum));
+
+                    const colorDist = Math.abs(rgba[o] - bgR) + Math.abs(rgba[o + 1] - bgG) + Math.abs(rgba[o + 2] - bgB);
+                    bufRaw[i] = (byLum || colorDist > 95) ? 1 : 0;
+                }
+
+                majorityInPlace(bufRaw, bufMask, w, h);
+                bufSeen.fill(0);
+                const parts = [];
+
+                for (let s = 0; s < total; s++) {
+                    if (!bufMask[s] || bufSeen[s]) continue;
+                    let sp = 0;
+                    floodStack[sp++] = s;
+                    const idx = [];
+                    bufSeen[s] = 1;
+                    let touchesBorder = false;
+
+                    while (sp > 0) {
+                        const i = floodStack[--sp];
+                        idx.push(i);
+                        const x = i % w, y = (i / w) | 0;
+                        if (x <= 1 || x >= w - 2 || y <= 1 || y >= h - 2) touchesBorder = true;
+
+                        if (x > 0 && bufMask[i - 1] && !bufSeen[i - 1]) { bufSeen[i - 1] = 1; floodStack[sp++] = i - 1; }
+                        if (x < w - 1 && bufMask[i + 1] && !bufSeen[i + 1]) { bufSeen[i + 1] = 1; floodStack[sp++] = i + 1; }
+                        if (y > 0 && bufMask[i - w] && !bufSeen[i - w]) { bufSeen[i - w] = 1; floodStack[sp++] = i - w; }
+                        if (y < h - 1 && bufMask[i + w] && !bufSeen[i + w]) { bufSeen[i + w] = 1; floodStack[sp++] = i + w; }
+                    }
+
+                    const effectiveMinArea = touchesBorder ? Math.round(minArea * 0.65) : minArea;
+                    if (idx.length >= effectiveMinArea && idx.length <= total * maxFrac) {
+                        const desc = describe(idx, w, h, touchesBorder);
+                        if (desc) parts.push(desc);
+                    }
+                }
+                return parts;
+            }
+
+            const WT = { h3: 1.04, h4: 0.2, sol: 0.06, fd: 5.5 };
+            function featDist(a, b) {
+                let f = 0;
+                for (let k = 0; k < NHARM; k++) f += Math.abs(a.fd[k] - b.fd[k]);
+                return WT.h3 * Math.abs(a.h3 - b.h3) + WT.h4 * Math.abs(a.h4 - b.h4) + WT.sol * Math.abs(a.sol - b.sol) + WT.fd * f;
+            }
+
+            function classifySingleBlob(b, refs, maxDist, margin) {
+                const ds = Object.keys(refs)
+                    .map(e => ({ e, d: Math.min(...refs[e].map(r => featDist(b.f, r))) }))
+                    .sort((x, y) => x.d - y.d);
+
+                if (ds[0].d <= maxDist && (ds.length < 2 || ds[1].d - ds[0].d >= margin)) {
+                    return { emotion: ds[0].e, dist: ds[0].d };
+                }
+                return null;
+            }
+
+            // =========================================================================
+            // SISTEMA DE SEGUIMIENTO PERSISTENTE POR REGISTRO DE VÉRTICES Y PREDICCIÓN
+            // =========================================================================
+            let activeTrackers = [];
+            let nextTrackerId = 1;
+
+            function computeVertexSetAffinity(registeredVerts, predDx, predDy, candidateVerts, candidateBBox) {
+                if (!registeredVerts || registeredVerts.length === 0 || !candidateVerts || candidateVerts.length === 0) {
+                    return Infinity;
+                }
+
+                let rCx = 0, rCy = 0;
+                for (let i = 0; i < registeredVerts.length; i++) {
+                    rCx += registeredVerts[i][0] + predDx;
+                    rCy += registeredVerts[i][1] + predDy;
+                }
+                rCx /= registeredVerts.length;
+                rCy /= registeredVerts.length;
+
+                let cCx = 0, cCy = 0;
+                for (let j = 0; j < candidateVerts.length; j++) {
+                    cCx += candidateVerts[j][0];
+                    cCy += candidateVerts[j][1];
+                }
+                cCx /= candidateVerts.length;
+                cCy /= candidateVerts.length;
+
+                let sumShapeDist = 0;
+                let insideBBoxCount = 0;
+                const pad = 12;
+                const [bx0, by0, bx1, by1] = candidateBBox;
+
+                for (let i = 0; i < registeredVerts.length; i++) {
+                    const px = registeredVerts[i][0] + predDx;
+                    const py = registeredVerts[i][1] + predDy;
+                    if (px >= bx0 - pad && px <= bx1 + pad && py >= by0 - pad && py <= by1 + pad) {
+                        insideBBoxCount++;
+                    }
+
+                    const relRx = px - rCx;
+                    const relRy = py - rCy;
+
+                    let bestD = Infinity;
+                    for (let j = 0; j < candidateVerts.length; j++) {
+                        const relCx = candidateVerts[j][0] - cCx;
+                        const relCy = candidateVerts[j][1] - cCy;
+                        const d = Math.hypot(relRx - relCx, relRy - relCy);
+                        if (d < bestD) bestD = d;
+                    }
+                    sumShapeDist += bestD;
+                }
+
+                const avgRelativeVertexError = sumShapeDist / registeredVerts.length;
+                const vertexCountPenalty = Math.abs(registeredVerts.length - candidateVerts.length) * 0.45;
+                const overlapBonus = (insideBBoxCount / registeredVerts.length) * 16;
+
+                return avgRelativeVertexError + vertexCountPenalty - overlapBonus;
+            }
+
+            function updateRegisteredVertices(tracker, newVerts, dx, dy) {
+                if (!tracker.registeredVertices || tracker.registeredVertices.length === 0) {
+                    tracker.registeredVertices = newVerts.map(v => [v[0], v[1]]);
+                    return;
+                }
+
+                const shiftedPrev = tracker.registeredVertices.map(([vx, vy]) => [vx + dx, vy + dy]);
+                const updated = [];
+                const usedNew = new Set();
+
+                for (const [px, py] of shiftedPrev) {
+                    let bestIdx = -1;
+                    let bestD = 16;
+                    for (let j = 0; j < newVerts.length; j++) {
+                        if (usedNew.has(j)) continue;
+                        const d = Math.hypot(px - newVerts[j][0], py - newVerts[j][1]);
+                        if (d < bestD) {
+                            bestD = d;
+                            bestIdx = j;
+                        }
+                    }
+
+                    if (bestIdx !== -1) {
+                        usedNew.add(bestIdx);
+                        updated.push([
+                            px + (newVerts[bestIdx][0] - px) * 0.65,
+                            py + (newVerts[bestIdx][1] - py) * 0.65
+                        ]);
+                    } else {
+                        updated.push([px, py]);
+                    }
+                }
+
+                for (let j = 0; j < newVerts.length; j++) {
+                    if (!usedNew.has(j) && updated.length < 48) {
+                        updated.push([newVerts[j][0], newVerts[j][1]]);
+                    }
+                }
+
+                tracker.registeredVertices = updated;
+            }
+
+            function isOutOfCameraField(tracker, w, h) {
+                const margin = 2;
+                return (
+                    tracker.x <= margin ||
+                    tracker.x >= w - margin ||
+                    tracker.y <= margin ||
+                    tracker.y >= h - margin
+                );
+            }
+
+            function updatePersistentTrackers(blobs, refs, maxDist, margin, w, h, now) {
+                const usedBlobIndices = new Set();
+                const usedTrackerIds = new Set();
+                const matchedResults = [];
+
+                const candidatePairs = [];
+                for (let bi = 0; bi < blobs.length; bi++) {
+                    const b = blobs[bi];
+                    const cls = classifySingleBlob(b, refs, maxDist, margin);
+
+                    for (const tr of activeTrackers) {
+                        const predDx = (tr.vx || 0) * Math.min(3, (tr.missedFrames || 0) + 1);
+                        const predDy = (tr.vy || 0) * Math.min(3, (tr.missedFrames || 0) + 1);
+                        const predX = tr.x + predDx;
+                        const predY = tr.y + predDy;
+
+                        const centerDist = Math.hypot(b.cx - predX, b.cy - predY);
+                        const areaRatio = b.area / Math.max(1, tr.area);
+
+                        if (centerDist > 115) continue;
+                        if (areaRatio < 0.30 || areaRatio > 3.2) continue;
+
+                        const vertexAffinity = computeVertexSetAffinity(
+                            tr.registeredVertices,
+                            predDx,
+                            predDy,
+                            b.vertices,
+                            b.bbox
+                        );
+
+                        const emotionBonus = (cls && cls.emotion === tr.emotion) ? -18 : 0;
+                        const areaPenalty = Math.abs(Math.log(areaRatio)) * 12;
+                        const score = centerDist * 0.45 + vertexAffinity * 0.55 + areaPenalty + emotionBonus;
+
+                        if (score < 58) {
+                            candidatePairs.push({ bi, tr, score, cls });
+                        }
+                    }
+                }
+
+                candidatePairs.sort((a, b) => a.score - b.score);
+
+                for (const pair of candidatePairs) {
+                    if (usedBlobIndices.has(pair.bi) || usedTrackerIds.has(pair.tr.id)) continue;
+
+                    const b = blobs[pair.bi];
+                    const tr = pair.tr;
+                    usedBlobIndices.add(pair.bi);
+                    usedTrackerIds.add(tr.id);
+
+                    const prevX = tr.x;
+                    const prevY = tr.y;
+
+                    const nextX = tr.x + (b.cx - tr.x) * 0.72;
+                    const nextY = tr.y + (b.cy - tr.y) * 0.72;
+                    const dx = nextX - prevX;
+                    const dy = nextY - prevY;
+
+                    tr.vx = (tr.vx || 0) * 0.35 + dx * 0.65;
+                    tr.vy = (tr.vy || 0) * 0.35 + dy * 0.65;
+                    tr.x = nextX;
+                    tr.y = nextY;
+                    tr.area += (b.area - tr.area) * 0.35;
+                    tr.lastSeen = now;
+                    tr.missedFrames = 0;
+                    tr.touchesBorder = b.touchesBorder;
+
+                    updateRegisteredVertices(tr, b.vertices, dx, dy);
+
+                    if (pair.cls && pair.cls.emotion === tr.emotion) {
+                        tr.confidenceFrames = Math.min(30, (tr.confidenceFrames || 1) + 1);
+                    } else if (pair.cls && pair.cls.dist < maxDist * 0.55 && (tr.confidenceFrames || 1) <= 1) {
+                        tr.emotion = pair.cls.emotion;
+                    }
+
+                    matchedResults.push({
+                        tracker: tr,
+                        detection: {
+                            emotion: tr.emotion,
+                            cx: tr.x,
+                            cy: tr.y,
+                            area: tr.area,
+                            bbox: b.bbox,
+                            vertices: tr.registeredVertices,
+                            rawVertices: b.vertices,
+                            altered: !pair.cls || pair.cls.emotion !== tr.emotion
+                        }
+                    });
+                }
+
+                for (let bi = 0; bi < blobs.length; bi++) {
+                    if (usedBlobIndices.has(bi)) continue;
+                    if (activeTrackers.length >= MAX_FIGURAS_SIMULTANEAS) break;
+
+                    const b = blobs[bi];
+                    if (b.touchesBorder) continue;
+
+                    const cls = classifySingleBlob(b, refs, maxDist, margin);
+                    if (cls) {
+                        const newTr = {
+                            id: nextTrackerId++,
+                            emotion: cls.emotion,
+                            x: b.cx,
+                            y: b.cy,
+                            vx: 0,
+                            vy: 0,
+                            area: b.area,
+                            registeredVertices: b.vertices.map(v => [v[0], v[1]]),
+                            lastSeen: now,
+                            missedFrames: 0,
+                            confidenceFrames: 1,
+                            touchesBorder: false
+                        };
+                        usedBlobIndices.add(bi);
+                        usedTrackerIds.add(newTr.id);
+                        activeTrackers.push(newTr);
+
+                        matchedResults.push({
+                            tracker: newTr,
+                            detection: {
+                                emotion: newTr.emotion,
+                                cx: newTr.x,
+                                cy: newTr.y,
+                                area: newTr.area,
+                                bbox: b.bbox,
+                                vertices: newTr.registeredVertices,
+                                rawVertices: b.vertices,
+                                altered: false
+                            }
+                        });
+                    }
+                }
+
+                const survivingTrackers = [];
+                for (const tr of activeTrackers) {
+                    if (usedTrackerIds.has(tr.id)) {
+                        survivingTrackers.push(tr);
+                        continue;
+                    }
+
+                    tr.missedFrames = (tr.missedFrames || 0) + 1;
+                    const outOfField = isOutOfCameraField(tr, w, h);
+
+                    if (!outOfField && tr.missedFrames <= 9) {
+                        const stepX = (tr.vx || 0) * 0.7;
+                        const stepY = (tr.vy || 0) * 0.7;
+                        tr.x = Math.max(2, Math.min(w - 3, tr.x + stepX));
+                        tr.y = Math.max(2, Math.min(h - 3, tr.y + stepY));
+                        tr.vx = stepX;
+                        tr.vy = stepY;
+
+                        if (tr.registeredVertices) {
+                            tr.registeredVertices = tr.registeredVertices.map(([vx, vy]) => [vx + stepX, vy + stepY]);
+                        }
+
+                        survivingTrackers.push(tr);
+                        matchedResults.push({
+                            tracker: tr,
+                            detection: {
+                                emotion: tr.emotion,
+                                cx: tr.x,
+                                cy: tr.y,
+                                area: tr.area,
+                                bbox: null,
+                                vertices: tr.registeredVertices,
+                                rawVertices: tr.registeredVertices,
+                                altered: true
+                            }
+                        });
+                    }
+                }
+
+                activeTrackers = survivingTrackers;
+                return matchedResults;
+            }
+
+            const MAX_DIST = 0.98, MARGIN = 0.03, W = 200;
+            const video = document.getElementById('cam-video');
+            const overlay = document.getElementById('cam-overlay');
+            const octx = overlay.getContext('2d');
+            const work = document.createElement('canvas');
+            const wctx = work.getContext('2d', { willReadFrequently: true });
+            const statusEl = document.getElementById('cam-status');
+            const vertsEl = document.getElementById('cam-verts');
+            const btnStart = document.getElementById('cam-start');
+            const btnStartInitial = document.getElementById('start-cam-initial');
+            const startCamHint = document.getElementById('start-cam-hint');
+            const btnFlip = document.getElementById('cam-flip');
+            const preview = document.getElementById('cam-preview');
+
+            const brightnessSlider = document.getElementById('cam-brightness');
+            const brightnessValEl = document.getElementById('cam-brightness-val');
+            const brightnessResetBtn = document.getElementById('cam-brightness-reset');
+
+            const zoomSlider = document.getElementById('cam-zoom');
+            const zoomValEl = document.getElementById('cam-zoom-val');
+            const zoomResetBtn = document.getElementById('cam-zoom-reset');
+
+            const chips = {};
+            document.querySelectorAll('[data-emo]').forEach(el => chips[el.dataset.emo] = el);
+
+            let stream = null, facing = 'environment', mirrored = false, running = false;
+            let lastBlobs = [];
+            let cameraBrightness = 100;
+            let cameraZoom = 1.0;
+            const hits = {};
+            Object.keys(EMOCIONES).forEach(k => { hits[k] = 0; });
+
+            try {
+                const savedBrightness = parseInt(localStorage.getItem(BRIGHTNESS_STORAGE_KEY), 10);
+                if (!isNaN(savedBrightness) && savedBrightness >= 25 && savedBrightness <= 250) {
+                    cameraBrightness = savedBrightness;
+                }
+                const savedZoom = parseFloat(localStorage.getItem(ZOOM_STORAGE_KEY));
+                if (!isNaN(savedZoom) && savedZoom >= 1.0 && savedZoom <= 3.0) {
+                    cameraZoom = savedZoom;
+                }
+            } catch (_) {}
+
+            function updateVideoTransform() {
+                const mirrorScale = mirrored ? -cameraZoom : cameraZoom;
+                video.style.transform = `scale(${mirrorScale}, ${cameraZoom})`;
+                overlay.style.transform = mirrored ? 'scaleX(-1)' : 'none';
+            }
+
+            function applyBrightness(val) {
+                cameraBrightness = Math.max(25, Math.min(250, Number(val) || 100));
+                brightnessSlider.value = String(cameraBrightness);
+                brightnessValEl.textContent = `${cameraBrightness}%`;
+                video.style.filter = `brightness(${cameraBrightness}%)`;
+                try {
+                    localStorage.setItem(BRIGHTNESS_STORAGE_KEY, String(cameraBrightness));
+                } catch (_) {}
+            }
+
+            function applyZoom(val) {
+                cameraZoom = Math.max(1.0, Math.min(3.0, Number(val) || 1.0));
+                zoomSlider.value = cameraZoom.toFixed(1);
+                zoomValEl.textContent = `${cameraZoom.toFixed(1)}x`;
+                updateVideoTransform();
+                try {
+                    localStorage.setItem(ZOOM_STORAGE_KEY, cameraZoom.toFixed(1));
+                } catch (_) {}
+            }
+
+            applyBrightness(cameraBrightness);
+            applyZoom(cameraZoom);
+
+            brightnessSlider.addEventListener('input', (e) => {
+                e.stopPropagation();
+                applyBrightness(e.target.value);
+            });
+            brightnessSlider.addEventListener('pointerdown', (e) => e.stopPropagation());
+            brightnessSlider.addEventListener('click', (e) => e.stopPropagation());
+            brightnessResetBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                applyBrightness(100);
+            });
+
+            zoomSlider.addEventListener('input', (e) => {
+                e.stopPropagation();
+                applyZoom(e.target.value);
+            });
+            zoomSlider.addEventListener('pointerdown', (e) => e.stopPropagation());
+            zoomSlider.addEventListener('click', (e) => e.stopPropagation());
+            zoomResetBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                applyZoom(1.0);
+            });
+
+            Object.entries(chips).forEach(([emoKey, el]) => {
+                el.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (!isSettingsOpen) return;
+                    if (latestHandLandmarks && latestHandLandmarks.length > 0) return;
+                    if (lastBlobs.length > 0) {
+                        const biggest = lastBlobs.reduce((a, b) => a.area > b.area ? a : b);
+                        REF_3D[emoKey].push(biggest.f);
+                        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(REF_3D)); } catch (_) {}
+                        statusEl.textContent = 'Calibrada: ' + EMOCIONES[emoKey].nombre;
+                    }
+                });
+            });
+
+            async function startCamera() {
+                try {
+                    statusEl.textContent = 'Solicitando cámara…';
+                    startCamHint.textContent = 'Solicitando acceso a cámara...';
+                    if (stream) stream.getTracks().forEach(t => t.stop());
+                    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 480 }, height: { ideal: 360 } }, audio: false });
+                    video.srcObject = stream; await video.play();
+                    const st = stream.getVideoTracks()[0].getSettings();
+                    mirrored = st.facingMode ? st.facingMode === 'user' : facing === 'user' || !/Android|iPhone|iPad/i.test(navigator.userAgent);
+                    updateVideoTransform();
+                    preview.classList.remove('hidden');
+                    btnStart.textContent = 'Cámara activa'; btnStart.disabled = true;
+                    btnFlip.classList.remove('hidden');
+                    btnStartInitial.classList.add('hidden');
+                    startCamHint.textContent = 'Cámara activa · Muestra de 1 a 6 figuras frente al lente';
+                    statusEl.textContent = 'Muestra de 1 a 6 figuras';
+                    if (!running) { running = true; requestAnimationFrame(tick); }
+                } catch (err) {
+                    console.error(err);
+                    statusEl.textContent = 'No se pudo abrir la cámara';
+                    startCamHint.textContent = 'Coloca tus figuras o abre configuración ⚙';
+                    btnStartInitial.classList.remove('hidden');
+                    actualizarVisibilidadControles();
+                }
+            }
+
+            function drawAllFigureVertices(verts, rgb, center, isAltered) {
+                if (!verts || verts.length < 3) return;
+                const [r, g, b] = rgb;
+
+                octx.save();
+                if (isAltered) {
+                    octx.setLineDash([3, 2]);
+                }
+                octx.strokeStyle = `rgba(${r},${g},${b}, 0.88)`;
+                octx.fillStyle = `rgba(${r},${g},${b}, 0.16)`;
+                octx.lineWidth = 1.2;
+                octx.beginPath();
+                octx.moveTo(verts[0][0], verts[0][1]);
+                for (let i = 1; i < verts.length; i++) {
+                    octx.lineTo(verts[i][0], verts[i][1]);
+                }
+                octx.closePath();
+                octx.fill();
+                octx.stroke();
+                octx.restore();
+
+                octx.fillStyle = `rgba(${r},${g},${b}, 0.95)`;
+                octx.beginPath();
+                for (const [vx, vy] of verts) {
+                    octx.moveTo(vx + 2, vy);
+                    octx.arc(vx, vy, 2, 0, Math.PI * 2);
+                }
+                octx.fill();
+
+                if (center) {
+                    octx.fillStyle = '#ffffff';
+                    octx.beginPath();
+                    octx.arc(center[0], center[1], 2.5, 0, Math.PI * 2);
+                    octx.fill();
+                }
+            }
+
+            let lastFrameTime = 0;
+            function tick(now) {
+                if (now - lastFrameTime >= 33 && video.readyState >= 2 && video.videoWidth) {
+                    lastFrameTime = now;
+                    const vw = video.videoWidth;
+                    const vh = video.videoHeight;
+                    const w = W, h = Math.round(W * vh / vw);
+                    if (work.width !== w || work.height !== h) { work.width = w; work.height = h; overlay.width = w; overlay.height = h; }
+
+                    const cropW = vw / cameraZoom;
+                    const cropH = vh / cameraZoom;
+                    const cropX = (vw - cropW) * 0.5;
+                    const cropY = (vh - cropH) * 0.5;
+
+                    wctx.filter = cameraBrightness === 100 ? 'none' : `brightness(${cameraBrightness}%)`;
+                    wctx.drawImage(video, cropX, cropY, cropW, cropH, 0, 0, w, h);
+                    wctx.filter = 'none';
+
+                    if (mpHandsReady && !mpBusy && now - lastMpTime >= 180) {
+                        mpBusy = true;
+                        lastMpTime = now;
+                        mpHands.send({ image: work }).catch(() => { mpBusy = false; });
+                    }
+
+                    const previewVisible = isSettingsOpen && !preview.classList.contains('opacity-0');
+                    if (previewVisible) {
+                        octx.clearRect(0, 0, w, h);
+                    }
+
+                    const handsCount = latestHandLandmarks ? latestHandLandmarks.length : 0;
+
+                    if (handsCount > 0) {
+                        lastBlobs = [];
+                        activeTrackers = [];
+                        syncTrackedProjections(new Set());
+                        Object.keys(EMOCIONES).forEach(k => {
+                            hits[k] = 0;
+                            chips[k].classList.remove('chip-on');
+                        });
+
+                        if (isSecondScreen) {
+                            if (emocionActivaKey !== seleccionManualKey) {
+                                seleccionarEmocion(seleccionManualKey);
+                            }
+                            statusEl.textContent = 'BLOQUEADO: Mano detectada';
+                            vertsEl.textContent = `Vértices: -- · Manos: ${handsCount}`;
+                        }
+                        if (running) requestAnimationFrame(tick);
+                        return;
+                    }
+
+                    const frame = wctx.getImageData(0, 0, w, h);
+                    const blobs = segment(frame.data, w, h, Math.round(w * h * 0.0045));
+                    lastBlobs = blobs;
+
+                    const trackedPairs = updatePersistentTrackers(blobs, REF_3D, MAX_DIST, MARGIN, w, h, now);
+                    const detectedTypes = new Set(trackedPairs.map(p => p.detection.emotion));
+                    const activeIds = new Set();
+
+                    const detectedNames = [];
+                    let totalVerts = 0;
+
+                    Object.keys(EMOCIONES).forEach(k => {
+                        const isPresent = detectedTypes.has(k);
+                        hits[k] = isPresent ? 1 : 0;
+                        chips[k].classList.toggle('chip-on', isPresent);
+                    });
+
+                    trackedPairs.forEach(({ tracker, detection: d }) => {
+                        const k = d.emotion;
+                        const trackerKey = `tr_${tracker.id}`;
+                        activeIds.add(trackerKey);
+
+                        if (!isSecondScreen && now >= autoSwitchCooldownUntil) {
+                            entrarSegundaPantalla();
+                        }
+
+                        if (isSecondScreen) {
+                            if (previewVisible) {
+                                drawAllFigureVertices(d.vertices, EMOCIONES[k].rgb, [tracker.x, tracker.y], d.altered);
+                            }
+                            detectedNames.push(EMOCIONES[k].nombre);
+                            totalVerts += d.vertices.length;
+
+                            let nx = tracker.x / w;
+                            if (mirrored) nx = 1 - nx;
+                            const ny = tracker.y / h;
+
+                            const areaRatio = Math.sqrt(tracker.area / (w * h));
+                            const scaleMult = Math.max(0.75, Math.min(1.5, areaRatio * 5.2));
+
+                            upsertProjection(
+                                trackerKey,
+                                nx * stageW,
+                                ny * stageH,
+                                k,
+                                scaleMult
+                            );
+                        }
+                    });
+
+                    syncTrackedProjections(activeIds);
+
+                    if (isSecondScreen) {
+                        if (trackedPairs.length > 0) {
+                            if (trackedPairs.length === 1 && emocionActivaKey !== trackedPairs[0].detection.emotion) {
+                                seleccionarEmocion(trackedPairs[0].detection.emotion);
+                            } else if (trackedPairs.length > 1) {
+                                seleccionarEmocion(null);
+                                document.querySelectorAll('.btn-figura').forEach((btn) => {
+                                    btn.classList.toggle('activo', detectedTypes.has(btn.dataset.emocion));
+                                });
+                            }
+                            statusEl.textContent = (trackedPairs.length > 1 ? `Figuras (${trackedPairs.length}/6): ` : 'Figura: ') + detectedNames.join(' + ');
+                            vertsEl.textContent = `Vértices reg.: ${totalVerts} · Figuras: ${trackedPairs.length} / 6`;
+                        } else {
+                            if (emocionActivaKey !== seleccionManualKey) {
+                                seleccionarEmocion(seleccionManualKey);
+                            }
+                            statusEl.textContent = 'Muestra de 1 a 6 figuras';
+                            vertsEl.textContent = 'Vértices reg.: -- · Figuras: 0 / 6';
+                        }
+                    }
+                }
+                if (running) requestAnimationFrame(tick);
+            }
+
+            btnStart.addEventListener('click', (e) => { e.stopPropagation(); startCamera(); });
+            btnStartInitial.addEventListener('click', (e) => { e.stopPropagation(); startCamera(); });
+            btnFlip.addEventListener('click', (e) => { e.stopPropagation(); facing = facing === 'environment' ? 'user' : 'environment'; startCamera(); });
+            document.getElementById('cam-toggle').addEventListener('click', (e) => { e.stopPropagation(); preview.classList.toggle('opacity-0'); });
+
+            actualizarVisibilidadControles();
+            startCamera();
+        })();
+    </script>
+
+</body>
+</html>
